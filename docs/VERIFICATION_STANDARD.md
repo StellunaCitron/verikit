@@ -18,8 +18,8 @@ v<crate>/
 ├── README.md                  # Crate verification scope, proved theorems, TCB summary, reproduction commands
 ├── .github/workflows/ci.yml   # Reproducible CI running native tests, Verus verify, TCB audit, stats & perf
 ├── upstream/                  # Unmodified crates.io snapshot (mainline LoC budget & semantic-equivalence baseline)
-├── src/                       # Dual-mode verified Rust source (preserves upstream public API & executable semantics)
-├── specs/                     # Pure Verus mathematical specifications & abstract models (excluded from runtime)
+├── src/                       # Dual-mode verified Rust source (`#[verus_verify]` + `#[verus_spec]`, plus local `verus! {}` spec/lemma blocks)
+├── specs/                     # Optional: only for substantial (> ~200 lines) or cross-module shared specifications
 ├── tests/                     # Upstream unit & integration tests (must pass under native `cargo test`)
 └── reports/                   # Generated machine-readable artifacts:
     ├── stats-snapshot.json    # Mainline-normalized `line_count` & API coverage snapshot
@@ -42,6 +42,10 @@ A verified crate MUST act as a trustworthy replacement for its upstream counterp
 2. **Deductive Verification (`cargo verus verify`)**:
    - Must succeed with **`0 errors`** under full crate verification (partial `--verify-only-module` / `focus` runs are for development iteration only, never a final gate).
    - Must preserve executable semantics; never weaken `ensures`, strengthen `requires` to hide valid inputs, or silently alter runtime behavior just to discharge a proof obligation.
+3. **Executable Code Preservation (`preserve-exec-code`)**:
+   - Keep `src/` minimally diffed against `upstream/src/` with no unverified upstream refactors, reordering, or extra private executable helper / `#[allow(dead_code)]` shadow functions.
+   - Annotate every Verus-forced executable replacement, addition, or deletion with an adjacent `Origin Rust:` comment block containing the original upstream code and concrete reason, and mark literalized constants with `// Original exec: ...`.
+   - Preserve existing upstream comments and rustdoc verbatim; see [`docs/coding-guidelines/maintainability.md`](coding-guidelines/maintainability.md#preserve-exec-code) for the full rule set.
 
 ---
 
@@ -53,7 +57,7 @@ A verified crate MUST act as a trustworthy replacement for its upstream counterp
 | --- | --- | --- |
 | `assume(...)` | **FORBIDDEN** | Never permitted in verified repositories. |
 | `admit()` | **FORBIDDEN** | Never permitted in verified repositories. |
-| `#[verifier::external_body]` | **DENY BY DEFAULT** | Each `[[tcb.allow]]` entry needs `file`, `kind` and a non-empty `reason`. Use `symbol` to restrict the match to one item. |
+| `#[verifier::external_body]` | **DENY BY DEFAULT** | Always use `#[verifier::external_body]` (not `#[verus_verify(external_body)]`) so `line_count` classifies it under `trusted`. Each `[[tcb.allow]]` entry needs `file`, `kind` and a non-empty `reason`. Use `symbol` to restrict the match to one item. |
 | `assume_specification` | **CENTRALIZE ONLY** | Must live in `verikit-ext` (shared crate) or dedicated `src/external.rs` and be listed in `verikit.toml` `[[tcb.allow]]`. |
 | `unsafe` | **TRACK & MINIMIZE** | Every remaining `unsafe` block must be explicitly listed in `verikit.toml` with safety invariant proof or TCB reason. |
 
@@ -65,11 +69,11 @@ Any unlisted occurrence causes `cargo vk audit` (and CI) to exit non-zero.
 
 To prevent artificially inflating verified line counts by refactoring or expanding code:
 
-1. **Mainline Budget**: Run Verus `line_count --json --no-external-by-default` on every file under `upstream/src/` to obtain each file's canonical executable LoC budget (`budget = exec + trusted`).
-2. **Verified Classification**: Run Verus `line_count --json` on `src/` to classify every line into `verified_exec`, `trusted`, `spec`, `proof`, and `rust_mode`.
+1. **Mainline Budget**: Strip inline test-only `#[cfg(test)]` items (including compound `all`/`any` predicates) on temporary copies without altering source files, then run Verus `line_count --json --no-external-by-default` on every file under `upstream/src/` to obtain each file's canonical executable LoC budget (`budget = exec + trusted`).
+2. **Verified Classification**: Run Verus `line_count --json` on the same test-stripped temporary copy of `src/` to classify every line into `verified_exec`, `trusted`, `spec`, `proof`, and `rust_mode`.
 3. **Budget Clamping**: For each file matched to `upstream/src/`, clamp `(verified_exec, trusted)` proportionally so `verified_exec + trusted <= budget`, matching VOSTD's `normalize_coverage` formula.
 4. **Spec/Proof Accounting**: Count `specs/` plus inline `spec`/`proof` lines into `spec_all` and `proof_all`, reporting `proof_to_exec_ratio = (spec_all + proof_all) / max(1, verified_exec)`.
-5. **API Coverage**: Match public executable functions by file, name and multiplicity against `upstream/src/`. Count only local functions inside `verus!` or marked `#[verus_spec]`, excluding external items and `[stats] unplanned` files.
+5. **API Coverage**: Match public executable functions by file, name and multiplicity against `upstream/src/`. Count only local functions inside `verus!` or marked `#[verus_spec]` / `#[verus_verify]` (including `#[verus_verify] impl` blocks), excluding external/trusted items and `[stats] unplanned` files. Never add upstream-absent private executable helper functions or `#[allow(dead_code)]` shadow functions to ease proofs or inflate coverage.
 
 ---
 

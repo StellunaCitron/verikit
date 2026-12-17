@@ -1,5 +1,6 @@
 mod audit;
 mod bugs;
+mod dashboard;
 mod perf;
 mod stats;
 
@@ -172,7 +173,7 @@ fn run(action: &str, args: &[String]) -> Result {
         "dashboard" => {
             let start = opts.iter().position(|arg| arg == "--repos").ok_or("missing --repos")? + 1;
             let repos = opts[start..].iter().take_while(|arg| !arg.starts_with("--"));
-            dashboard(repos, Path::new(required("--out")?))?;
+            dashboard::run(repos, Path::new(required("--out")?))?;
         }
         "check-all" => {
             for step in ["test", "verify", "audit"] {
@@ -192,6 +193,9 @@ fn run(action: &str, args: &[String]) -> Result {
             } else {
                 command("cargo", false)?
             };
+            if action != "fmt" {
+                cmd.env("RUSTC_BOOTSTRAP", "1");
+            }
             cmd.arg(action);
             match action {
                 "focus" => {
@@ -308,31 +312,4 @@ fn scaffold(src: &Path, dest: &Path, values: &[(&str, &str)]) -> Result {
     fs::create_dir(dest.join("specs"))?;
     fs::create_dir(dest.join("reports"))?;
     Ok(fs::write(dest.join("reports/bugs.json"), "[]\n")?)
-}
-
-fn dashboard<'a>(repos: impl Iterator<Item = &'a String>, out: &Path) -> Result {
-    let mut crates = vec![];
-    for repo in repos.map(Path::new) {
-        let config: Value = toml::from_str(&fs::read_to_string(repo.join("verikit.toml"))?)?;
-        let mut reports = json!({});
-        if repo.join("reports").is_dir() {
-            for entry in fs::read_dir(repo.join("reports"))? {
-                let path = entry?.path();
-                if path.extension().is_some_and(|ext| ext == "json") {
-                    reports[path.file_stem().unwrap().to_string_lossy().as_ref()] = read(&path)?;
-                }
-            }
-        }
-        crates.push(json!({"config": config, "reports": reports}));
-    }
-    if crates.is_empty() {
-        return Err("expected at least one repository".into());
-    }
-    fs::create_dir_all(out)?;
-    let data = serde_json::to_string_pretty(&json!({"crates": crates}))?;
-    fs::write(out.join("index.html"), include_str!("../site/index.html"))?;
-    fs::write(out.join("style.css"), include_str!("../site/style.css"))?;
-    fs::write(out.join("app.js"), include_str!("../site/app.js"))?;
-    fs::write(out.join("data.json"), format!("{data}\n"))?;
-    Ok(fs::write(out.join("data.js"), format!("window.VERIKIT_DATA = {data};\n"))?)
 }

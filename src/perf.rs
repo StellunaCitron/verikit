@@ -3,7 +3,7 @@ use std::{cmp::Reverse, collections::BTreeMap};
 
 pub const LOG: &str = "reports/last-verify.log";
 const PERF: &str = "reports/perf.json";
-const METRICS: [&str; 5] = ["rlimit", "smt_run_ms", "wall_ms", "verified", "errors"];
+pub(super) const METRICS: [&str; 5] = ["rlimit", "smt_run_ms", "wall_ms", "verified", "errors"];
 
 fn number(text: &str) -> u64 {
     text.replace(',', "").parse().unwrap_or_default()
