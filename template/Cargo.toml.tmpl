@@ -1,0 +1,13 @@
+[package]
+name = "{{NAME}}"
+version = "{{UPSTREAM_VERSION}}"
+edition = "2021"
+
+[lib]
+name = "{{LIB_NAME}}"
+
+[package.metadata.verus]
+verify = true
+
+[dependencies]
+vstd = {{VSTD}}

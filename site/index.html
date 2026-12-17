@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verikit · Verification overview</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="data.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header><div class="wrap brand">
+    <svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true">
+      <path fill="#47dfb3" d="M1 3h7l7 15L22 3h7L15 31z"/>
+      <path fill="white" d="M11 3h8l-4 9z"/>
+    </svg>
+    verikit <span> / &nbsp; Verification overview</span>
+  </div></header>
+  <main class="wrap">
+    <h1>Workspace health</h1>
+    <section id="metrics" aria-label="Aggregate metrics"></section>
+    <div class="heading">
+      <h2>Crates</h2>
+      <label>Filter <input id="filter" type="search" placeholder="Find a crate…"></label>
+    </div>
+    <section id="crates" aria-live="polite">Loading reports…</section>
+  </main>
+</body>
+</html>
