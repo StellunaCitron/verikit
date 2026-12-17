@@ -26,14 +26,26 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Clone verification repositories
+        env:
+          DASHBOARD_REPOS: ${{ vars.DASHBOARD_REPOS || 'vfnv vpercent-encoding vslab vunicode-ident vrand-chacha' }}
+          REPO_OWNER: ${{ github.repository_owner }}
         run: |
-          git clone https://github.com/StellunaCitron/vfnv.git "$RUNNER_TEMP/repos/vfnv"
-          git clone https://github.com/StellunaCitron/vpercent-encoding.git "$RUNNER_TEMP/repos/vpercent-encoding"
-          git clone https://github.com/StellunaCitron/vslab.git "$RUNNER_TEMP/repos/vslab"
+          mkdir -p "$RUNNER_TEMP/repos"
+          : > "$RUNNER_TEMP/repo-list.txt"
+          for entry in $(printf '%s' "$DASHBOARD_REPOS" | tr ',' ' '); do
+            case "$entry" in
+              http://*|https://*) url="$entry" ;;
+              */*) url="https://github.com/${entry%.git}.git" ;;
+              *) url="https://github.com/${REPO_OWNER}/${entry%.git}.git" ;;
+            esac
+            name="$(basename "$url" .git)"
+            git clone "$url" "$RUNNER_TEMP/repos/$name"
+            printf '%s\n' "$RUNNER_TEMP/repos/$name" >> "$RUNNER_TEMP/repo-list.txt"
+          done
       - name: Generate dashboard
         run: |
-          cargo run -- dashboard --repos "$RUNNER_TEMP/repos/vfnv" \
-            "$RUNNER_TEMP/repos/vpercent-encoding" "$RUNNER_TEMP/repos/vslab" --out _site
+          mapfile -t repos < "$RUNNER_TEMP/repo-list.txt"
+          cargo run -- dashboard --repos "${repos[@]}" --out _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
