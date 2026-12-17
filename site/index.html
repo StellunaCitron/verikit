@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>verikit · Verification Dashboard</title>
-  <meta name="description" content="Multi-crate Verus formal verification dashboard: per-module treemap, commit-by-commit verification contributions, TCB audit, and SMT cost.">
+  <meta name="description" content="Multi-crate Verus formal verification dashboard: per-crate and per-file coverage, commit-by-commit verification contributions, TCB audit, and SMT cost.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 32'%3E%3Cpath fill='%232f965b' d='M1 3h7l7 15L22 3h7L15 31z'/%3E%3Cpath fill='%23ffffff' d='M11 3h8l-4 9z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <script defer src="data.js"></script>
@@ -14,14 +14,12 @@
   <header class="topbar">
     <div class="wrap topbar-inner">
       <div class="brand">
-        <svg width="26" height="28" viewBox="0 0 30 32" aria-hidden="true">
+        <svg width="22" height="24" viewBox="0 0 30 32" aria-hidden="true">
           <path fill="#34d399" d="M1 3h7l7 15L22 3h7L15 31z"/>
           <path fill="currentColor" d="M11 3h8l-4 9z"/>
         </svg>
-        <div>
-          <span class="brand-name">verikit</span>
-          <span class="brand-sub">verification dashboard</span>
-        </div>
+        <span class="brand-name">verikit</span>
+        <span class="brand-sub">verification dashboard</span>
       </div>
       <div class="topbar-actions">
         <span class="meta" id="generated-meta">loading…</span>
@@ -31,71 +29,111 @@
     </div>
   </header>
 
+  <nav class="scopebar" aria-label="Crate scope">
+    <div class="wrap scopebar-inner">
+      <div class="scope-list" id="scope-list" role="tablist" aria-label="Select crate"></div>
+      <label class="scope-filter">
+        <span class="sr-only">Filter crates</span>
+        <input id="filter" type="search" placeholder="Filter crates…" autocomplete="off">
+      </label>
+    </div>
+  </nav>
+
   <main class="wrap">
-    <section class="tiles" id="tiles" aria-label="Headline verification metrics"></section>
+    <section class="scope-head" id="scope-head" aria-live="polite"></section>
 
-    <section class="card" aria-labelledby="treemap-heading">
+    <section class="kpis" id="kpis" aria-label="Headline verification metrics"></section>
+
+    <div class="grid grid-overview">
+      <section class="card" aria-labelledby="table-heading">
+        <div class="card-head">
+          <div>
+            <h2 id="table-heading">Coverage</h2>
+            <p class="card-note" id="table-note"></p>
+          </div>
+          <div class="seg" id="bar-mode" role="group" aria-label="Bar scaling"></div>
+        </div>
+        <div class="legend" id="status-legend"></div>
+        <div class="scroll table-scroll" id="coverage-table"></div>
+      </section>
+
+      <section class="card" aria-labelledby="treemap-heading">
+        <div class="card-head">
+          <div>
+            <h2 id="treemap-heading">Treemap</h2>
+            <p class="card-note" id="treemap-note"></p>
+          </div>
+          <div class="seg" id="area-mode" role="group" aria-label="Tile area scaling"></div>
+        </div>
+        <div id="treemap" class="treemap" role="img" aria-label="Treemap of verification status"></div>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="history-heading">
       <div class="card-head">
         <div>
-          <h2 id="treemap-heading">Verification status by crate &amp; file</h2>
-          <p class="card-note">Tile area is proportional to each file's mainline executable-LoC budget (excluding inline <code>#[cfg(test)]</code> code). Hover or focus any tile for exact counts.</p>
+          <h2 id="history-heading">Verification history</h2>
+          <p class="card-note">Cumulative totals and per-commit contributions. Hover for details; click a point or bar to open the commit.</p>
         </div>
-        <div class="legend" id="treemap-legend"></div>
       </div>
-      <div class="treemap-wrap">
-        <div id="treemap" class="treemap" role="img" aria-label="Squarified treemap of verified crate files"></div>
-      </div>
-    </section>
-
-    <section class="card" aria-labelledby="commits-heading">
-      <div class="card-head">
-        <div>
-          <h2 id="commits-heading">Verification progress &amp; per-commit contributions</h2>
-          <p class="card-note">Track cumulative verification growth and how much each commit contributed. Hover points or bars for details; click to open the commit on GitHub.</p>
-        </div>
-        <div class="controls" id="scope-tabs" role="tablist" aria-label="Commit history scope"></div>
-      </div>
-
-      <div class="chart-grid">
-        <div class="chart-panel">
+      <div class="grid grid-2">
+        <div class="panel">
           <div class="panel-head">
-            <h3>Cumulative progress over commits</h3>
+            <h3>Cumulative progress</h3>
             <div class="chip-row" id="trend-series-toggles"></div>
           </div>
           <div id="trend-chart" class="svg-chart"></div>
         </div>
-
-        <div class="chart-panel">
+        <div class="panel">
           <div class="panel-head">
-            <h3>Per-commit verification delta</h3>
+            <h3>Per-commit delta</h3>
             <div class="chip-row" id="delta-metric-tabs"></div>
           </div>
           <div id="delta-chart" class="svg-chart"></div>
         </div>
       </div>
-
-      <details class="section-details" open>
-        <summary id="commit-ledger-summary">Commit contribution ledger</summary>
-        <div class="scroll" id="commit-ledger"></div>
-      </details>
-    </section>
-
-    <section class="crates-section" aria-labelledby="crates-heading">
-      <div class="section-bar">
-        <h2 id="crates-heading">Verified crates</h2>
-        <label class="search-label">
-          <span>Filter</span>
-          <input id="filter" type="search" placeholder="Find a crate…">
-        </label>
+      <div class="subhead">
+        <h3 id="ledger-title">Commit ledger</h3>
       </div>
-      <div id="crates" aria-live="polite">Loading reports…</div>
+      <div class="scroll ledger-scroll" id="commit-ledger"></div>
     </section>
+
+    <div class="grid grid-3">
+      <section class="card" aria-labelledby="smt-heading">
+        <div class="card-head"><h2 id="smt-heading">SMT cost by module</h2><span class="count" id="smt-count"></span></div>
+        <div class="scroll detail-scroll" id="smt-modules"></div>
+      </section>
+      <section class="card" aria-labelledby="tcb-heading">
+        <div class="card-head"><h2 id="tcb-heading">TCB inventory</h2><span class="count" id="tcb-count"></span></div>
+        <div class="scroll detail-scroll" id="tcb-inventory"></div>
+      </section>
+      <section class="card" aria-labelledby="bugs-heading">
+        <div class="card-head"><h2 id="bugs-heading">Upstream defects</h2><span class="count" id="bugs-count"></span></div>
+        <div class="scroll detail-scroll" id="defects"></div>
+      </section>
+    </div>
 
     <footer class="footer">
       <span>Generated by <strong>verikit</strong> · Static data: <a href="data.json">data.json</a></span>
       <span>Zero-cheat TCB audit &amp; mainline-normalized Verus LoC accounting</span>
     </footer>
   </main>
+
+  <dialog id="detail-modal" class="modal" aria-labelledby="modal-title">
+    <div class="modal-head">
+      <div>
+        <div class="modal-eyebrow" id="modal-eyebrow"></div>
+        <h3 class="modal-title" id="modal-title"></h3>
+      </div>
+      <div class="modal-nav">
+        <button type="button" class="icon-btn" id="modal-prev" aria-label="Previous item">‹</button>
+        <span class="modal-pos" id="modal-pos"></span>
+        <button type="button" class="icon-btn" id="modal-next" aria-label="Next item">›</button>
+        <button type="button" class="icon-btn" id="modal-close" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </dialog>
 
   <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 </body>
